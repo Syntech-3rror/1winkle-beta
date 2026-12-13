@@ -302,7 +302,7 @@ const listOf=(k)=>{const n=NUM[k],out=[];const c=Math.round((n.b-n.a)/n.s);for(l
    키 이름과 값 모양은 운영 앱과 같음(그전 시험판이 남긴 설정, 대기열, 일정, 받아 둔 기록을 그대로 이어받음).
    시트는 운영과 같은 것을 씀. 알림(푸시 구독)은 하지 않음 */
 const KEY='babylog-beta.v1.',RC_DB='babylog-beta-recs',PCACHE='babylog-photos-beta-v1';
-const VERSION='2.0.1';   // 시험판 화면 버전(sw.js의 CACHE 숫자와 같이 올림)
+const VERSION='2.0.2';   // 시험판 화면 버전(sw.js의 CACHE 숫자와 같이 올림)
 const API_V='1.24.0';    // 연결 코드에 보내는 v. 연결 코드는 v를 읽지 않아서 운영 1.24.0과 같은 값을 보냄
 const mem={};
 const store={
@@ -664,7 +664,13 @@ function feverSub(tone){
 function ageS(){if(!/^\d{4}-\d{2}-\d{2}$/.test(DB.set.birth||''))return '';const b=parseD(DB.set.birth),n=Math.round((ds(Date.now())-b)/DAY)+1,d=new Date(),bd=new Date(b);let m=(d.getFullYear()-bd.getFullYear())*12+d.getMonth()-bd.getMonth();if(d.getDate()<bd.getDate())m--;return `${n}일째 · 생후 ${Math.max(0,m)}개월`;}
 
 /* ---------- 공통 ---------- */
-const toast=(s)=>{const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2000);};
+// 알림 자리(2.0.2): at이 없으면 원래 자리(아래). at={el,avoid}: el 줄의 세로 가운데에, 화면 안으로 넣고 그래도 avoid(앨범 사진 줄)와 겹치면 원래 자리로
+const toastPlace=(t,at)=>{t.style.top='';t.style.bottom='';t.style.pointerEvents='';if(!at)return;
+  const on=(e)=>e&&e.isConnected&&e.getClientRects().length>0,th=t.offsetHeight,vh=innerHeight;if(!on(at.el)||!th||th+16>vh)return;
+  const r=at.el.getBoundingClientRect();let top=r.top+r.height/2-th/2;if(!Number.isFinite(top))return;top=Math.min(Math.max(top,8),vh-th-8);
+  if(on(at.avoid)){const a=at.avoid.getBoundingClientRect();if(top<a.bottom&&top+th>a.top)return;}
+  t.style.top=`${Math.round(top)}px`;t.style.bottom='auto';t.style.pointerEvents='none';};   // 사라진 뒤에도 대표 사진 빼기 버튼을 막지 않게
+const toast=(s,at)=>{const t=$('#toast');t.textContent=s;toastPlace(t,at);t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2000);};
 const head=(title,subT,btns,back)=>`<div class="hd">${back?`<button class="cb l bk" data-back aria-label="뒤로">${I('back')}</button>`:''}<h1>${title}<i class="bt">시험판</i>${subT?`<small>${subT}</small>`:''}</h1>${btns||''}</div>`;
 const chipRow=(label,items,attr,cur,cls='t')=>`<div class="chips" role="group" aria-label="${label}">${items.map(([k,n,ic])=>`<button class="chip${ic?'':' '+cls}" data-${attr}="${k}" aria-pressed="${cur===k}">${ic?`<span class="ic">${I(ic)}</span>`:''}${n}</button>`).join('')}</div>`;
 
@@ -1147,8 +1153,8 @@ document.addEventListener('click',(e)=>{
     const ev={id:EF.id||newId(),date:EF.date,time:EF.time||'',end,title,who:EV_WHO.includes(EF.who)?EF.who:'같이',memo:EF.memo.trim().slice(0,300),createdAt:src?src.createdAt:'',updatedAt:'',repeat:EF.yearly?'매년':''};
     putEvent(ev);toast(`${ev.title} 일정 ${EF.id?'고쳤어요':'넣었어요'}`);cSel=parseD(ev.date);cMon=new Date(new Date(cSel).getFullYear(),new Date(cSel).getMonth(),1).getTime();closeSheet();refresh();return;}
   if('evdel' in D){if(!EF.del){EF.del=true;evRender();return;}removeEvent(EF.id);toast('일정을 지웠어요');closeSheet();refresh();return;}
-  if(D.albpick!==undefined){const v=albumOf(cSel)[+D.albpick];if(v){setCalRep(cSel,v);cal();toast(`${md(cSel)} 대표 사진을 바꿨어요`);}return;}
-  if('phdel' in D){setCalRep(cSel,'');cal();toast('대표 사진을 뺐어요');return;}
+  if(D.albpick!==undefined){const v=albumOf(cSel)[+D.albpick];if(v){setCalRep(cSel,v);cal();toast(`${md(cSel)} 대표 사진을 바꿨어요`,{el:$('[data-phdel]')||$('.dph'),avoid:$('.albs')});}return;}   // 앨범 사진을 가리지 않게 '대표 사진 빼기' 줄에
+  if('phdel' in D){setCalRep(cSel,'');cal();toast('대표 사진을 뺐어요',{el:$('.dph'),avoid:$('.albs')});return;}   // 빼기 버튼이 있던 대표 사진 칸에
   if(D.theme){themePref=D.theme;store.set('theme',themePref);applyTheme();setv();return;}
   if(D.frm){const [k,v]=D.frm.split(':');favs[k]=favs[k].filter((x)=>String(x)!==v);store.set('favs',favs);setv();return;}
   if('invite' in D){copyInvite();return;}
