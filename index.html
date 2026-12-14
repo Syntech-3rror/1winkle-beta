@@ -194,10 +194,14 @@ h2{font-size:19px;margin:20px 4px 0;display:flex;align-items:baseline;gap:8px}h2
 .cc.ph{color:#fff}.cc.ph::before{content:"";position:absolute;inset:0;background:linear-gradient(rgb(0 0 0/.42),rgb(0 0 0/.22));border-radius:inherit}
 .cc>*{position:relative}.cc.ph span{align-self:flex-start;background:rgb(0 0 0/.35);border-radius:999px;min-width:22px;padding:0 6px;color:#fff;margin-left:2px}
 .cc.ph.td span{background:var(--pv);color:var(--on)}.cc.ph.o{opacity:.5}.cc.ph em{color:#fff}
-.cc.ph[aria-pressed=true]{outline:3px solid var(--pv)}
+.cc.ph[aria-pressed=true]{outline:3px solid var(--pv);background-position:center;background-size:cover;background-repeat:no-repeat}/* 고른 날 칸의 background 묶음 규칙이 사진 크기와 자리를 지우지 않게(2.1.0) */
 .cc.pho:not([aria-pressed=true]){background-color:light-dark(#E7E2EF,#3B3550)}/* 사진은 있는데 대표 사진이 없는 날 옅은 음영(운영 1.25.0과 같은 규칙) */
 .dph{display:flex;gap:14px;align-items:center;background:var(--w);border-radius:24px;padding:12px;margin-top:12px}.dph img{width:84px;height:110px;object-fit:cover;border-radius:16px;flex:none}
-.dph>div{flex:1}.dph b{font:700 15px S,sans-serif}.dph p{font-size:12.5px;color:var(--mu)}
+.dfr{width:84px;height:110px;border-radius:10px;flex:none;position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:4px 2px;background:var(--w2) center/cover no-repeat;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;box-shadow:0 0 0 2px var(--pv)}
+.dfr::before{content:"";position:absolute;inset:0;background:linear-gradient(rgb(0 0 0/.42),rgb(0 0 0/.22));border-radius:inherit;pointer-events:none}/* 달력 칸(.cc.ph)과 같은 어둡게 */
+.dfr span{position:relative;background:rgb(0 0 0/.35);border-radius:999px;min-width:22px;padding:0 6px;color:#fff;font-size:12px;text-align:center}
+.fb button:disabled{opacity:.4}
+.dph>div{flex:1}.dph>.dfr{flex:none}.dph b{font:700 15px S,sans-serif}.dph p{font-size:12.5px;color:var(--mu)}
 .pbtn{flex:1;height:42px;border-radius:999px;background:var(--pvs);color:var(--pv);font-size:13px;display:grid;place-items:center;cursor:pointer;white-space:nowrap;padding:0 10px}
 .pbtn2{display:grid;place-items:center;cursor:pointer}
 .dph.none{padding:12px 14px}.nph{width:56px;height:56px;border-radius:16px;background:var(--w2);color:var(--mu);display:grid;place-items:center;flex:none}
@@ -302,7 +306,7 @@ const listOf=(k)=>{const n=NUM[k],out=[];const c=Math.round((n.b-n.a)/n.s);for(l
    키 이름과 값 모양은 운영 앱과 같음(그전 시험판이 남긴 설정, 대기열, 일정, 받아 둔 기록을 그대로 이어받음).
    시트는 운영과 같은 것을 씀. 알림(푸시 구독)은 하지 않음 */
 const KEY='babylog-beta.v1.',RC_DB='babylog-beta-recs',PCACHE='babylog-photos-beta-v1';
-const VERSION='2.0.2';   // 시험판 화면 버전(sw.js의 CACHE 숫자와 같이 올림)
+const VERSION='2.1.0';   // 시험판 화면 버전(sw.js의 CACHE 숫자와 같이 올림)
 const API_V='1.24.0';    // 연결 코드에 보내는 v. 연결 코드는 v를 읽지 않아서 운영 1.24.0과 같은 값을 보냄
 const mem={};
 const store={
@@ -344,7 +348,11 @@ let photos=store.get('photos',[]),photosVer=store.get('photosVer',-1),photoSuppo
 let calPhotos=store.get('calPhotos',{});   // 달력 대표 사진: 날짜 -> 사진 id(연결 코드가 대표 사진을 모를 때 이 폰에만)
 // 운영 1.25.0과 같은 방식: 대표는 시트 '사진' 탭 N열(photos의 rep). 못 보낸 선택은 calRepOutbox {날짜: id 또는 ''(빼기)}, photoRepOn 'yes'/'no'/''(아직 모름)
 let calRepOutbox=store.get('calRepOutbox',{}),photoRepOn=store.get('photoRepOn','');
-const saveCalRep=()=>{store.set('calPhotos',calPhotos);store.set('calRepOutbox',calRepOutbox);store.set('photoRepOn',photoRepOn);};
+// 사진 위치(운영 1.26.0과 같은 방식): 사진마다 따로 기억, 시트 O열 '사진 위치'(photos의 repPos, '가로,세로' 0~100). 못 보낸 위치는 calPosOutbox {사진 id:pos}(photoPos로 보냄),
+// 연결 코드가 모르면(photoRepPosOn 'no') 이 폰 calPos {사진 id:pos}에만. 날짜 키 예전 모양 {날짜:{id,pos}}은 그 사진 id 키로 옮김
+const posById=(o)=>{const out={};Object.keys(o&&typeof o==='object'?o:{}).forEach((k)=>{const v=o[k];if(/^\d{4}-\d{2}-\d{2}$/.test(k)){if(v&&typeof v==='object'&&typeof v.id==='string'&&v.id)out[v.id]=String(v.pos||'');}else if(typeof v==='string')out[k]=v;});return out;};
+let calPos=posById(store.get('calPos',{})),calPosOutbox=posById(store.get('calPosOutbox',{})),photoRepPosOn=store.get('photoRepPosOn','');
+const saveCalRep=()=>{store.set('calPhotos',calPhotos);store.set('calRepOutbox',calRepOutbox);store.set('photoRepOn',photoRepOn);store.set('calPos',calPos);store.set('calPosOutbox',calPosOutbox);store.set('photoRepPosOn',photoRepPosOn);};
 let favs=Object.assign({feed:[110,140,150,180],food:[10,20,30],temp:[37.5,38,38.5]},store.get('favs',{}));   // 자주 쓰는 양(이 폰에만)
 let tbl=store.get('chartTbl',{});   // 그래프 카드를 표로 보는지(이 폰에만)
 let themePref=store.get('theme','system');
@@ -433,6 +441,8 @@ async function sync(){
     if(mealOutbox.length){try{await sendMeals();}catch(e){if(e.code!=='unknown_action')throw e;}}
     let repOld=false;   // 달력 대표 사진을 모르는 예전 연결 코드: 이 폰 calPhotos에만
     if(Object.keys(calRepOutbox).length&&photoRepOn!=='no'){try{await sendCalReps();}catch(e){if(e.code==='unknown_action')repOld=true;else throw e;}}
+    let posOld=false;   // 사진 위치(photoPos)를 모르는 예전 연결 코드(배포 버전 14까지): 이 폰 calPos에만
+    if(Object.keys(calPosOutbox).length&&photoRepOn!=='no'&&photoRepPosOn!=='no'){try{await sendCalPos();}catch(e){if(e.code==='unknown_action')posOld=true;else throw e;}}
     await sendNoise();
     if(foodsDirty){const ver=foodsVer;await api('prefs',{foods:foodList});if(ver===foodsVer){foodsDirty=false;store.set('foodsDirty',false);}}
     const t=todayStr(),from=addDays(t,-2);
@@ -440,12 +450,20 @@ async function sync(){
     if(Array.isArray(res.fevers)){feverSrv=res.fevers.map(normalize);store.set('fevers',feverSrv);}
     if(res.photosVer===undefined)photoSupport='no';
     else{photoSupport='yes';if(Array.isArray(res.photos)){photos=res.photos.map(normPhoto).filter((x)=>x.id);rev++;}photosVer=res.photosVer;}
+    let listFresh=Array.isArray(res.photos);   // 이번에 새 연결 코드의 사진 목록을 받았는지
     if(repOld||res.photosVer===undefined||res.photoRep!==true){   // 예전 연결 코드: 못 보낸 선택은 이 폰 값으로
       photoRepOn='no';Object.keys(calRepOutbox).forEach((d)=>{if(calRepOutbox[d])calPhotos[d]=calRepOutbox[d];else delete calPhotos[d];});calRepOutbox={};}
     else if(photoRepOn!=='yes'){   // 연결 코드가 막 새 버전이 됨: 목록을 한 번 다시 받고, 이 폰에만 있던 대표를 올림(그날 시트 대표가 없고 사진이 아직 그날일 때만)
-      if(!Array.isArray(res.photos)){const r2=await api('photos');if(Array.isArray(r2.photos)){photos=r2.photos.map(normPhoto).filter((x)=>x.id);photosVer=r2.photosVer;rev++;}}
+      if(!listFresh){const r2=await api('photos');if(Array.isArray(r2.photos)){photos=r2.photos.map(normPhoto).filter((x)=>x.id);photosVer=r2.photosVer;rev++;listFresh=true;}}
       Object.keys(calPhotos).forEach((d)=>{if(!hasOwn(calRepOutbox,d)&&!sheetRep(d)&&repAt(d,calPhotos[d]))calRepOutbox[d]=calPhotos[d];});
       calPhotos={};photoRepOn='yes';if(Object.keys(calRepOutbox).length)syncAgain=true;}
+    // 사진 위치: 연결 코드가 모르면(sync에 photoRepPos 없음, photoPos가 unknown_action) 못 보낸 위치를 이 폰 값으로
+    if(photoRepOn==='no'||posOld||res.photoRepPos!==true){photoRepPosOn='no';calPosToLocal();}
+    else if(photoRepPosOn!=='yes'){   // 막 새 버전이 됨: 목록을 한 번 다시 받고, 이 폰에만 있던 사진 위치를 올림(그 사진이 아직 있고 시트에 그 사진 위치가 없을 때만, 가운데는 안 올림)
+      if(!listFresh){const r2=await api('photos');if(Array.isArray(r2.photos)){photos=r2.photos.map(normPhoto).filter((x)=>x.id);photosVer=r2.photosVer;rev++;listFresh=true;}}
+      Object.keys(calPos).forEach((id)=>{const p=photos.find((x)=>x.id===id),v=cleanPos(calPos[id]);if(p&&v&&!hasOwn(calPosOutbox,id)&&!p.repPos)calPosOutbox[id]=v;});
+      calPos={};photoRepPosOn='yes';if(Object.keys(calPosOutbox).length)syncAgain=true;}
+    else calPos={};
     saveCalRep();
     store.set('photos',photos);store.set('photosVer',photosVer);store.set('photoSupport',photoSupport);
     const hadRepeat=eventRepeat==='yes';
@@ -559,7 +577,7 @@ const whoL=(w)=>w==='아기'?baby():w;
 
 /* ---------- 사진(읽기만): 운영의 photos 목록과 photoThumbs 썸네일 ---------- */
 function normPhoto(p){return {id:String(p.id||''),date:String(p.date||''),time:String(p.time||'').slice(0,5),memo:String(p.memo||''),name:String(p.name||''),
-  w:Number(p.w)||0,h:Number(p.h)||0,size:Number(p.size)||0,orig:String(p.orig||''),view:String(p.view||''),thumb:String(p.thumb||''),createdAt:String(p.createdAt||''),updatedAt:String(p.updatedAt||''),rep:p.rep===true};}
+  w:Number(p.w)||0,h:Number(p.h)||0,size:Number(p.size)||0,orig:String(p.orig||''),view:String(p.view||''),thumb:String(p.thumb||''),createdAt:String(p.createdAt||''),updatedAt:String(p.updatedAt||''),rep:p.rep===true,repPos:cleanPos(p.repPos)};}
 const pkey=(p)=>`${p.date} ${p.time} ${p.createdAt||''} ${p.id}`;
 let PBASE='https://babylog.invalid/';try{PBASE=new URL('./',location.href).href;}catch(e){}
 const pck=(k)=>`${PBASE}__photo/${k}`;
@@ -568,7 +586,7 @@ const pcache=()=>pcP||(pcP=(async()=>{try{return ('caches' in window)?await cach
 async function pget(k){const c=await pcache();if(!c)return null;try{const r=await c.match(pck(k));return r?await r.blob():null;}catch(e){return null;}}
 async function pput(k,blob){const c=await pcache();if(!c)return;try{await c.put(pck(k),new Response(blob,{headers:{'Content-Type':blob.type||'image/jpeg'}}));}catch(e){}}
 function b64Blob(b64,type){const bin=atob(b64),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type});}
-const thumbQ=new Map(),purl=new Map(),pjobs=new Map();let thumbTimer=0,thumbBusy=0,phPaintT=0;
+const thumbQ=new Map(),purl=new Map(),pjobs=new Map();let thumbTimer=0,thumbBusy=0,phPaintT=0,phDrag=null;
 function fetchThumb(id){return new Promise((resolve)=>{if(!thumbQ.has(id))thumbQ.set(id,[]);thumbQ.get(id).push(resolve);clearTimeout(thumbTimer);thumbTimer=setTimeout(flushThumbs,30);});}
 async function flushThumbs(){
   if(!thumbQ.size)return;
@@ -584,25 +602,43 @@ function thumbUrl(id){
   if(purl.has(id))return purl.get(id);
   if(!pjobs.has(id)&&connected()){
     pjobs.set(id,(async()=>{let b=await pget(`t/${id}`);if(!b)b=await fetchThumb(id);
-      if(b){purl.set(id,URL.createObjectURL(b));clearTimeout(phPaintT);phPaintT=setTimeout(()=>{if(cur==='cal')cal();},60);}
+      if(b){purl.set(id,URL.createObjectURL(b));clearTimeout(phPaintT);phPaintT=setTimeout(()=>{if(cur==='cal'&&!phDrag)cal();},60);}   // 대표 위치를 끄는 중에는 다시 그리지 않음
       else setTimeout(()=>pjobs.delete(id),60000);})());}
   return null;}
 const photoOn=(day)=>photoSupport==='no'?[]:photos.filter((p)=>p.date===isoD(day)).sort((a,b)=>pkey(a).localeCompare(pkey(b)));
 const albumOf=(day)=>photoOn(day).map((p)=>p.id);
 const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+// 위치 값을 다듬음(연결 코드 cleanRepPos_와 같은 규칙): 0~100 정수, 가운데(50,50)나 틀린 값은 ''
+const cleanPos=(v)=>{const m=String(v==null?'':v).trim().match(/^(\d{1,3})\s*,\s*(\d{1,3})$/);if(!m)return '';const x=Math.min(100,+m[1]),y=Math.min(100,+m[2]);return x===50&&y===50?'':`${x},${y}`;};
+const posXY=(pos)=>{const m=/^(\d+),(\d+)$/.exec(pos||'');return m?[+m[1],+m[2]]:[50,50];};
+const posCss=(pos)=>{const [x,y]=posXY(pos);return `${x}% ${y}%`;};
 const sheetRep=(d)=>photos.filter((p)=>p.date===d&&p.rep).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]||null;   // 둘 이상이면 수정시각이 가장 늦은 것
 const repAt=(d,id)=>id&&photos.some((p)=>p.id===id&&p.date===d)?id:null;   // 지웠거나 다른 날로 옮긴 사진이면 없음
 /* 그날 대표 사진 id: 못 보낸 선택 > 시트 대표 > (연결 코드가 모르거나 아직 모를 때) 이 폰 값 */
 const repOf=(day)=>{const d=isoD(day);if(photoRepOn!=='no'){if(hasOwn(calRepOutbox,d))return repAt(d,calRepOutbox[d]);const r=sheetRep(d);if(r)return r.id;}return repAt(d,calPhotos[d]);};
 const photoOf=(day)=>{const id=repOf(day);return id?thumbUrl(id):null;};
+/* 그날 대표 사진의 위치('가로,세로', ''은 가운데). 위치는 사진마다: 못 보낸 위치 > (연결 코드가 모르거나 아직 모를 때) 이 폰 값 > 시트 값 */
+const posOf=(day)=>{const id=repOf(day);if(!id)return '';if(hasOwn(calPosOutbox,id))return cleanPos(calPosOutbox[id]);
+  if(photoRepPosOn!=='yes'&&hasOwn(calPos,id))return cleanPos(calPos[id]);const p=photos.find((x)=>x.id===id);return cleanPos(p&&p.repPos);};
+/* 대표 고르기와 빼기. 위치는 사진마다라 건드리지 않음(고른 사진에 저장된 위치가 바로 보임) */
 function setCalRep(day,id){const d=isoD(day);
   if(photoRepOn==='no'){if(id)calPhotos[d]=id;else delete calPhotos[d];}
   else{calRepOutbox[d]=id;delete calPhotos[d];scheduleSync();}
+  saveCalRep();}
+/* 사진 위치 바꾸기: 다음 sync에 photoPos(대표는 안 건드림). '가운데로'는 ''로 저장 */
+function setCalPos(day,id,pos){if(!id)return;const v=cleanPos(pos);
+  if(photoRepOn==='no'||photoRepPosOn==='no')calPos[id]=v;
+  else{calPosOutbox[id]=v;delete calPos[id];scheduleSync();}
   saveCalRep();}
 async function sendCalReps(){for(const d of Object.keys(calRepOutbox)){const id=calRepOutbox[d];
   try{await api('photoRep',{date:d,id});photos.forEach((p)=>{if(p.date===d)p.rep=p.id===id;});}
   catch(e){if(e.code!=='bad_id'&&e.code!=='bad_date')throw e;}   // 사진이 지워졌거나 다른 날로 옮겨졌으면 그 선택은 버림
   if(calRepOutbox[d]===id)delete calRepOutbox[d];saveCalRep();}}
+async function sendCalPos(){for(const id of Object.keys(calPosOutbox)){const pos=cleanPos(calPosOutbox[id]);
+  try{await api('photoPos',{id,pos});photos.forEach((p)=>{if(p.id===id)p.repPos=pos;});}
+  catch(e){if(e.code!=='bad_id')throw e;}   // 사진이 지워졌으면 버림
+  if(hasOwn(calPosOutbox,id)&&cleanPos(calPosOutbox[id])===pos)delete calPosOutbox[id];saveCalRep();}}   // 보내는 사이 또 옮겼으면 남김
+function calPosToLocal(){Object.keys(calPosOutbox).forEach((id)=>{calPos[id]=cleanPos(calPosOutbox[id]);});calPosOutbox={};}
 rebuild();
 
 /* ---------- 기록 글 ---------- */
@@ -988,14 +1024,32 @@ function cal(){const m=new Date(cMon),y=m.getFullYear(),mo=m.getMonth(),first=ne
   const up=evList(cSel,60).map(({e,day})=>({e,d:day}));
   $('#v-cal').innerHTML=head('일정',`${baby()} 가족 일정`,`<button class="cb" data-evnew aria-label="일정 추가">${I('plus')}</button>`,1)+
   `<div class="gc"><div class="pw"><button class="cb l" data-cm="-1" aria-label="지난달">${I('back')}</button><b>${y}년 ${mo+1}월</b><button class="cb l" data-cm="1" aria-label="다음 달">${I('next')}</button></div>
-  <div class="cal"><div class="cw">${[...WD].map((w)=>`<span>${w}</span>`).join('')}</div><div class="cg">${cells.slice(0,rows*7).map((d)=>{const es=evs(d),dd=new Date(d);const ph=photoOf(d),pho=!repOf(d)&&photoOn(d).length>0;return `<button class="cc${dd.getMonth()!==mo?' o':''}${d===t0?' td':''}${ph?' ph':''}${pho?' pho':''}" ${ph?`style="background-image:url('${ph}')"`:''} data-csel="${d}" aria-pressed="${d===cSel}" aria-label="${md(d)} 일정 ${es.length}개"><span>${dd.getDate()}</span>${es.slice(0,2).map((e)=>`<i style="background:${whoC(e.who)}">${esc(e.title)}</i>`).join('')}${es.length>2?`<em>+${es.length-2}</em>`:''}</button>`;}).join('')}</div></div>
+  <div class="cal"><div class="cw">${[...WD].map((w)=>`<span>${w}</span>`).join('')}</div><div class="cg">${cells.slice(0,rows*7).map((d)=>{const es=evs(d),dd=new Date(d);const ph=photoOf(d),pho=!repOf(d)&&photoOn(d).length>0,pp=ph?posOf(d):'';return `<button class="cc${dd.getMonth()!==mo?' o':''}${d===t0?' td':''}${ph?' ph':''}${pho?' pho':''}" ${ph?`style="background-image:url('${ph}')${pp?`;background-position:${posCss(pp)}`:''}"`:''} data-csel="${d}" aria-pressed="${d===cSel}" aria-label="${md(d)} 일정 ${es.length}개"><span>${dd.getDate()}</span>${es.slice(0,2).map((e)=>`<i style="background:${whoC(e.who)}">${esc(e.title)}</i>`).join('')}${es.length>2?`<em>+${es.length-2}</em>`:''}</button>`;}).join('')}</div></div>
   <div class="plg">${[[baby(),whoC('아기')],['아빠',whoC('아빠')],['엄마',whoC('엄마')],['같이',whoC('같이')]].map(([n,c])=>`<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div></div>`+
   dayPhoto()+`<h2>${md(cSel)}부터 60일 <small>${up.length}개</small></h2>${up.map(({e,d})=>`<button class="ev big2${evPast(e,d)?' past':''}" data-evedit="${e.id}"><i style="background:${whoC(e.who)}"></i><b>${esc(e.title)}${e.yearly?' <small>매년</small>':''}</b><span>${mds(d)}(${wd(d)})${evEndS(e)} ${evTime(e)} · ${esc(whoL(e.who))}${e.memo?` · ${esc(e.memo)}`:''}</span></button>`).join('')||'<p class="empty">이 기간에는 일정이 없어요</p>'}`+
-  `<button class="dash" data-evnew>+ ${md(cSel)}에 일정 추가</button>`;}
+  `<button class="dash" data-evnew>+ ${md(cSel)}에 일정 추가</button>`;fitFrame();}
 /* 대표 사진: 운영 '사진' 탭의 그날 사진 중에서 고름(시트 N열로 가족이 같이, 연결 코드가 모르면 이 폰에만). 사진 올리기는 운영 앱에서 */
-function dayPhoto(){if(photoSupport==='no')return '';const ph=photoOf(cSel),cur=repOf(cSel),alb=albumOf(cSel);
-  return `<div class="dph${ph?'':' none'}">${ph?`<img src="${ph}" alt="${md(cSel)} 대표 사진">`:`<span class="nph">${I('cal')}</span>`}<div><b>${md(cSel)} 대표 사진</b><p>${ph?'달력 칸에 살짝 어둡게 깔려요':'아래 앨범 사진을 눌러 골라요'}</p>${ph?`<div class="fb"><button data-phdel>대표 사진 빼기</button></div>`:''}</div></div>
+function dayPhoto(){if(photoSupport==='no')return '';const ph=photoOf(cSel),cur=repOf(cSel),alb=albumOf(cSel),pp=ph?posOf(cSel):'';
+  // 대표 위치: 달력 칸과 같은 비율의 틀(fitFrame이 칸을 재서 맞춤)을 끌면 보일 부분이 바뀜
+  return `<div class="dph${ph?'':' none'}">${ph?`<div class="dfr" data-phpos role="img" aria-label="달력 칸 미리보기" style="background-image:url('${ph}');background-position:${posCss(pp)}"><span>${new Date(cSel).getDate()}</span></div>`:`<span class="nph">${I('cal')}</span>`}<div><b>${md(cSel)} 대표 사진</b><p>${ph?'드래그해서 달력에 보일 부분을 옮겨요':'아래 앨범 사진을 눌러 골라요'}</p>${ph?`<div class="fb"><button data-phmid${pp?'':' disabled'}>가운데로</button><button data-phdel>대표 사진 빼기</button></div>`:''}</div></div>
   <div class="alb"><p class="fl">이날 앨범 사진 ${alb.length}장${alb.length?', 눌러서 대표로 골라요':''}</p>${alb.length?`<div class="albs">${alb.map((v,i)=>{const u=thumbUrl(v);return `<button class="at" data-albpick="${i}" aria-pressed="${v===cur}" aria-label="앨범 사진 ${i+1}">${u?`<img src="${u}" alt="">`:''}</button>`;}).join('')}</div>`:''}<p class="cap" style="text-align:left">사진 올리기는 반짝이 앱에서 해요</p></div>`;}
+/* 대표 위치 틀: 높이 110px, 너비는 달력 칸 비율대로(칸을 못 재면 84px) */
+function fitFrame(){const f=$('#v-cal [data-phpos]');if(!f)return;const c=$('#v-cal .cg .cc'),w=c?c.offsetWidth:0,h=c?c.offsetHeight:0;   // 화면 전환 효과(transform)와 상관없는 크기
+  f.style.width=`${w>0&&h>0?Math.round(110*w/h):84}px`;const id=repOf(cSel),u=id&&thumbUrl(id);if(u)phSize(u);}   // 원래 크기는 미리 읽어 둠
+const phNat=new Map();   // 썸네일 주소 -> 원래 크기(끌 때 넘치는 길이 계산)
+const phSize=(u)=>{if(phNat.has(u))return phNat.get(u);const im=new Image();im.onload=()=>phNat.set(u,{w:im.naturalWidth,h:im.naturalHeight});im.src=u;return null;};
+document.addEventListener('pointerdown',(e)=>{const f=e.target.closest('[data-phpos]');if(!f||!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;
+  const id=repOf(cSel),u=id&&thumbUrl(id);if(!u)return;e.preventDefault();
+  const p=photos.find((x)=>x.id===id),n=phSize(u)||(p&&p.w&&p.h?{w:p.w,h:p.h}:null),w=f.clientWidth,h=f.clientHeight,k=n&&n.w&&n.h?Math.max(w/n.w,h/n.h):0,[x,y]=posXY(posOf(cSel));
+  phDrag={pid:e.pointerId,id,day:cSel,sx:e.clientX,sy:e.clientY,x,y,fx:x,fy:y,ox:k?n.w*k-w:0,oy:k?n.h*k-h:0,moved:false};
+  try{f.setPointerCapture(e.pointerId);}catch(err){}});
+document.addEventListener('pointermove',(e)=>{const g=phDrag;if(!g||e.pointerId!==g.pid)return;const dx=e.clientX-g.sx,dy=e.clientY-g.sy;if(Math.abs(dx)+Math.abs(dy)>2)g.moved=true;
+  const cl=(v)=>Math.min(100,Math.max(0,v));if(g.ox>0.5)g.fx=cl(g.x-dx/g.ox*100);if(g.oy>0.5)g.fy=cl(g.y-dy/g.oy*100);   // 사진을 오른쪽으로 끌면 왼쪽 부분이 보임
+  const f=$('#v-cal [data-phpos]');if(f)f.style.backgroundPosition=`${g.fx}% ${g.fy}%`;});
+const phEnd=(e)=>{const g=phDrag;if(!g||e.pointerId!==g.pid)return;phDrag=null;
+  if(g.moved&&g.day===cSel&&repOf(cSel)===g.id)setCalPos(cSel,g.id,`${Math.round(g.fx)},${Math.round(g.fy)}`);   // 그사이 대표가 바뀌었으면 안 씀
+  if(cur==='cal')cal();};
+document.addEventListener('pointerup',phEnd);document.addEventListener('pointercancel',phEnd);
 function openEv(e){EF=e?{...e,del:false}:{id:null,src:null,date:isoD(cSel),time:'10:00',title:'',who:'아기',memo:'',yearly:false,del:false};mode='ev';evRender();}
 function evRender(){const sh=$('#sheet'),top=sh.hidden?0:sh.scrollTop,F=EF;
   sh.innerHTML=`<div class="grab" data-grab></div><div class="shh" data-grab><span class="ic">${I('cal')}</span><h2 id="shT">${F.id?'일정 고치기':'일정 추가'}</h2><button class="x" data-close aria-label="닫기">×</button></div>
@@ -1010,7 +1064,7 @@ function evRender(){const sh=$('#sheet'),top=sh.hidden?0:sh.scrollTop,F=EF;
   sh.hidden=false;$('#scrim').hidden=false;sh.scrollTop=top;}
 
 /* ---------- 설정 ---------- */
-const pendN=()=>outbox.length+eventOutbox.length+Object.keys(calRepOutbox).length;
+const pendN=()=>outbox.length+eventOutbox.length+Object.keys(calRepOutbox).length+Object.keys(calPosOutbox).length;   // 대표 사진은 날짜마다, 위치는 사진마다 하나
 function setv(){const cnt=DB.recs.length,n=pendN();
   $('#v-set').innerHTML=head('설정','이 폰에만 저장돼요','',1)+
   `<div class="gc"><h3>아기</h3><div class="row tmr">이름<input class="dtl" data-set="name" value="${esc(cfg.babyName)}" maxlength="20" placeholder="예: 아기 이름" style="text-align:right"></div><div class="row tmr">생일<input type="date" class="dtl" data-set="birth" value="${esc(cfg.birth)}" max="${isoD(Date.now())}"></div><p class="cap" style="text-align:left">${ageS()}</p></div>`+
@@ -1154,6 +1208,7 @@ document.addEventListener('click',(e)=>{
     putEvent(ev);toast(`${ev.title} 일정 ${EF.id?'고쳤어요':'넣었어요'}`);cSel=parseD(ev.date);cMon=new Date(new Date(cSel).getFullYear(),new Date(cSel).getMonth(),1).getTime();closeSheet();refresh();return;}
   if('evdel' in D){if(!EF.del){EF.del=true;evRender();return;}removeEvent(EF.id);toast('일정을 지웠어요');closeSheet();refresh();return;}
   if(D.albpick!==undefined){const v=albumOf(cSel)[+D.albpick];if(v){setCalRep(cSel,v);cal();toast(`${md(cSel)} 대표 사진을 바꿨어요`,{el:$('[data-phdel]')||$('.dph'),avoid:$('.albs')});}return;}   // 앨범 사진을 가리지 않게 '대표 사진 빼기' 줄에
+  if('phmid' in D){const id=repOf(cSel);if(id){setCalPos(cSel,id,'');cal();}return;}   // 그 사진 위치를 가운데로
   if('phdel' in D){setCalRep(cSel,'');cal();toast('대표 사진을 뺐어요',{el:$('.dph'),avoid:$('.albs')});return;}   // 빼기 버튼이 있던 대표 사진 칸에
   if(D.theme){themePref=D.theme;store.set('theme',themePref);applyTheme();setv();return;}
   if(D.frm){const [k,v]=D.frm.split(':');favs[k]=favs[k].filter((x)=>String(x)!==v);store.set('favs',favs);setv();return;}
