@@ -196,6 +196,10 @@ h2{font-size:19px;margin:20px 4px 0;display:flex;align-items:baseline;gap:8px}h2
 .cc.ph.td span{background:var(--pv);color:var(--on)}.cc.ph.o{opacity:.5}.cc.ph em{color:#fff}
 .cc.ph[aria-pressed=true]{outline:3px solid var(--pv);background-position:center;background-size:cover;background-repeat:no-repeat}/* 고른 날 칸의 background 묶음 규칙이 사진 크기와 자리를 지우지 않게(2.1.0) */
 .cc.pho:not([aria-pressed=true]){background-color:light-dark(#E7E2EF,#3B3550)}/* 사진은 있는데 대표 사진이 없는 날 옅은 음영(운영 1.25.0과 같은 규칙) */
+/* 일정 칩 보이기/숨기기(2.3.0, 운영 1.29.0과 같은 뜻): 숨기면 칸의 칩(i, em)과 범례 사람 점을 감춤. 이 폰에만 기억(store calChips) */
+.plg.cl{flex-wrap:wrap;align-items:center;gap:6px 14px}.ctog{height:28px;padding:0 12px;border-radius:999px;background:var(--chip);color:var(--ink);font-size:12.5px;white-space:nowrap}
+.cg.nochip .cc i,.cg.nochip .cc em,.plg.cl.nochip span{display:none}
+.cg.nochip .cc.ph::before{display:none}.cg.nochip .cc.ph:not(.td) span{background:rgb(0 0 0/.55)}/* 일정을 숨기면 대표 사진 칸의 어둡게 막을 걷어 사진을 원래 색과 밝기로, 날짜 숫자 바탕은 조금 진하게(오늘, 고른 날 표시는 그대로) */
 .dph{display:flex;gap:14px;align-items:center;background:var(--w);border-radius:24px;padding:12px;margin-top:12px}.dph img{width:84px;height:110px;object-fit:cover;border-radius:16px;flex:none}
 .dfr{width:84px;height:110px;border-radius:10px;flex:none;position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:4px 2px;background:var(--w2) center/cover no-repeat;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;box-shadow:0 0 0 2px var(--pv)}
 .dfr::before{content:"";position:absolute;inset:0;background:linear-gradient(rgb(0 0 0/.42),rgb(0 0 0/.22));border-radius:inherit;pointer-events:none}/* 달력 칸(.cc.ph)과 같은 어둡게 */
@@ -308,7 +312,7 @@ const listOf=(k)=>{const n=NUM[k],out=[];const c=Math.round((n.b-n.a)/n.s);for(l
    키 이름과 값 모양은 운영 앱과 같음(그전 시험판이 남긴 설정, 대기열, 일정, 받아 둔 기록을 그대로 이어받음).
    시트는 운영과 같은 것을 씀. 알림(푸시 구독)은 하지 않음 */
 const KEY='babylog-beta.v1.',RC_DB='babylog-beta-recs',PCACHE='babylog-photos-beta-v1';
-const VERSION='2.2.0';   // 시험판 화면 버전(sw.js의 CACHE 숫자와 같이 올림)
+const VERSION='2.3.0';   // 시험판 화면 버전(sw.js의 CACHE 숫자와 같이 올림)
 const API_V='1.24.0';    // 연결 코드에 보내는 v. 연결 코드는 v를 읽지 않아서 운영 1.24.0과 같은 값을 보냄
 const mem={};
 const store={
@@ -1050,21 +1054,22 @@ function drawPattern(){const s=$('#pfig');if(!s)return;const ws=+s.dataset.ws,we
 
 /* ---------- 일정 ---------- */
 let cMon=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).getTime();})(),cSel=ds(Date.now()),EF=null;
+let calChips=store.get('calChips',true)!==false;   // 달력 일정 칩 보이기(2.3.0, 기본 보이기, 이 폰에만)
 function cal(){const m=new Date(cMon),y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1),start=addD(first.getTime(),-first.getDay()),t0=ds(Date.now());
   const cells=[...Array(42)].map((_,i)=>addD(start,i));const rows=new Date(y,mo+1,0).getDate()+first.getDay()>35?6:5;
   const evs=(d)=>DB.sched.filter((e)=>evOn(e,d)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
   const up=evList(cSel,60).map(({e,day})=>({e,d:day}));
   $('#v-cal').innerHTML=head('일정',`${baby()} 가족 일정`,`<button class="cb" data-evnew aria-label="일정 추가">${I('plus')}</button>`,1)+
   `<div class="gc"><div class="pw"><button class="cb l" data-cm="-1" aria-label="지난달">${I('back')}</button><b>${y}년 ${mo+1}월</b><button class="cb l" data-cm="1" aria-label="다음 달">${I('next')}</button></div>
-  <div class="cal"><div class="cw">${[...WD].map((w)=>`<span>${w}</span>`).join('')}</div><div class="cg">${cells.slice(0,rows*7).map((d)=>{const es=evs(d),dd=new Date(d);const ph=photoOf(d,dd.getMonth()!==mo?1:0),pho=!repOf(d)&&photoOn(d).length>0,pp=ph?posOf(d):'';return `<button class="cc${dd.getMonth()!==mo?' o':''}${d===t0?' td':''}${ph?' ph':''}${pho?' pho':''}" ${ph?`style="background-image:url('${ph}')${pp?`;background-position:${posCss(pp)}`:''}"`:''}${ph&&posXY(pp)[2]>100?` data-z="${posXY(pp)[2]}" data-pid="${repOf(d)}"`:''} data-csel="${d}" aria-pressed="${d===cSel}" aria-label="${md(d)} 일정 ${es.length}개"><span>${dd.getDate()}</span>${es.slice(0,2).map((e)=>`<i style="background:${whoC(e.who)}">${esc(e.title)}</i>`).join('')}${es.length>2?`<em>+${es.length-2}</em>`:''}</button>`;}).join('')}</div></div>
-  <div class="plg">${[[baby(),whoC('아기')],['아빠',whoC('아빠')],['엄마',whoC('엄마')],['같이',whoC('같이')]].map(([n,c])=>`<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div></div>`+
+  <div class="cal"><div class="cw">${[...WD].map((w)=>`<span>${w}</span>`).join('')}</div><div class="cg${calChips?'':' nochip'}">${cells.slice(0,rows*7).map((d)=>{const es=evs(d),dd=new Date(d);const ph=photoOf(d,dd.getMonth()!==mo?1:0),pho=!repOf(d)&&photoOn(d).length>0,pp=ph?posOf(d):'';return `<button class="cc${dd.getMonth()!==mo?' o':''}${d===t0?' td':''}${ph?' ph':''}${pho?' pho':''}" ${ph?`style="background-image:url('${ph}')${pp?`;background-position:${posCss(pp)}`:''}"`:''}${ph&&posXY(pp)[2]>100?` data-z="${posXY(pp)[2]}" data-pid="${repOf(d)}"`:''} data-csel="${d}" aria-pressed="${d===cSel}" aria-label="${md(d)} 일정 ${es.length}개"><span>${dd.getDate()}</span>${es.slice(0,2).map((e)=>`<i style="background:${whoC(e.who)}">${esc(e.title)}</i>`).join('')}${es.length>2?`<em>+${es.length-2}</em>`:''}</button>`;}).join('')}</div></div>
+  <div class="plg cl${calChips?'':' nochip'}"><button class="ctog" data-calchip aria-pressed="${!calChips}">${calChips?'일정 숨기기':'일정 보이기'}</button>${[[baby(),whoC('아기')],['아빠',whoC('아빠')],['엄마',whoC('엄마')],['같이',whoC('같이')]].map(([n,c])=>`<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div></div>`+
   dayPhoto()+`<h2>${md(cSel)}부터 60일 <small>${up.length}개</small></h2>${up.map(({e,d})=>`<button class="ev big2${evPast(e,d)?' past':''}" data-evedit="${e.id}"><i style="background:${whoC(e.who)}"></i><b>${esc(e.title)}${e.yearly?' <small>매년</small>':''}</b><span>${mds(d)}(${wd(d)})${evEndS(e)} ${evTime(e)} · ${esc(whoL(e.who))}${e.memo?` · ${esc(e.memo)}`:''}</span></button>`).join('')||'<p class="empty">이 기간에는 일정이 없어요</p>'}`+
   `<button class="dash" data-evnew>+ ${md(cSel)}에 일정 추가</button>`;fitFrame();}
 /* 대표 사진: 운영 '사진' 탭의 그날 사진 중에서 고름(시트 N열로 가족이 같이, 연결 코드가 모르면 이 폰에만). 사진 올리기는 운영 앱에서 */
 function dayPhoto(){if(photoSupport==='no')return '';const ph=photoOf(cSel),cur=repOf(cSel),alb=albumOf(cSel),pp=ph?posOf(cSel):'',z=posXY(pp)[2];
   // 대표 위치: 달력 칸과 같은 비율의 틀(fitFrame이 칸을 재서 맞춤)을 끌면 보일 부분이 바뀜. 확대(운영 1.28.0과 같음): 두 손가락이나 '－' '＋'
   const zn=ph&&photoRepOn!=='no'&&photoRepPosOn==='yes'&&photoZoomOn==='no'?'<p class="dzn">연결 코드를 새 버전으로 바꾸면 확대도 가족과 같이 보여요. 지금은 이 폰에만 있어요.</p>':'';   // 배포 버전 15는 확대를 모름
-  return `<div class="dph${ph?'':' none'}">${ph?`<div class="dfr" data-phpos role="img" aria-label="달력 칸 미리보기" style="background-image:url('${ph}');background-position:${posCss(pp)}"><span>${new Date(cSel).getDate()}</span></div>`:`<span class="nph">${I('cal')}</span>`}<div><b>${md(cSel)} 대표 사진</b><p>${ph?'드래그해서 달력에 보일 부분을 옮겨요':'아래 앨범 사진을 눌러 골라요'}</p>${ph?`<div class="fb dz"><button data-phzo aria-label="작게"${z<=100?' disabled':''}>－</button><button data-phzi aria-label="크게"${z>=400?' disabled':''}>＋</button></div><div class="fb"><button data-phmid${pp?'':' disabled'}>처음대로</button><button data-phdel>대표 사진 빼기</button></div>`:''}${zn}</div></div>
+  return `<div class="dph${ph?'':' none'}">${ph?`<div class="dfr" data-phpos role="img" aria-label="달력 칸 미리보기" style="background-image:url('${ph}');background-position:${posCss(pp)}"><span>${new Date(cSel).getDate()}</span></div>`:`<span class="nph">${I('cal')}</span>`}<div><b>${md(cSel)} 대표 사진</b><p>${ph?'드래그해서 달력에 보일 부분을 옮겨요':'아래 앨범 사진을 눌러 골라요'}</p>${ph?`<div class="fb dz"><button data-phzo aria-label="작게"${z<=100?' disabled':''}>－</button><button data-phzi aria-label="크게"${z>=400?' disabled':''}>＋</button></div><div class="fb"><button data-phmid${pp?'':' disabled'}>원래대로</button><button data-phdel>대표 사진 빼기</button></div>`:''}${zn}</div></div>
   <div class="alb"><p class="fl">이날 앨범 사진 ${alb.length}장${alb.length?', 눌러서 대표로 골라요':''}</p>${alb.length?`<div class="albs">${alb.map((v,i)=>{const u=thumbUrl(v);return `<button class="at" data-albpick="${i}" aria-pressed="${v===cur}" aria-label="앨범 사진 ${i+1}">${u?`<img src="${u}" alt="">`:''}</button>`;}).join('')}</div>`:''}<p class="cap" style="text-align:left">사진 올리기는 반짝이 앱에서 해요</p></div>`;}
 /* 대표 위치 틀: 높이 110px, 너비는 달력 칸 비율대로(칸을 못 재면 84px). 확대한 사진은 틀과 달력 칸 모두 cover x 확대(zoomSize) */
 function fitFrame(){zoomCells();const f=$('#v-cal [data-phpos]');if(!f)return;const c=$('#v-cal .cg .cc'),w=c?c.offsetWidth:0,h=c?c.offsetHeight:0;   // 화면 전환 효과(transform)와 상관없는 크기
@@ -1246,6 +1251,7 @@ document.addEventListener('click',(e)=>{
   if(D.ts){tscope=D.ts;graph();setTimeout(()=>{const el=$('#gc-tp');if(el)el.scrollIntoView({block:'start'});},30);return;}
   if(D.tbl){tbl[D.tbl]=!tbl[D.tbl];store.set('chartTbl',tbl);const y=window.scrollY;graph();window.scrollTo(0,y);return;}
   if(D.pw){pweek=Math.max(0,pweek+ +D.pw);graph();return;}
+  if('calchip' in D){calChips=!calChips;store.set('calChips',calChips);const y=window.scrollY;cal();window.scrollTo(0,y);return;}   // 일정 칩 보이기/숨기기(2.3.0)
   if(D.cm){const m=new Date(cMon);cMon=new Date(m.getFullYear(),m.getMonth()+ +D.cm,1).getTime();cal();return;}
   if(D.csel){cSel=+D.csel;const m=new Date(cSel);if(m.getMonth()!==new Date(cMon).getMonth())cMon=new Date(m.getFullYear(),m.getMonth(),1).getTime();cal();return;}
   if('evnew' in D){openEv(null);return;}
@@ -1260,7 +1266,7 @@ document.addEventListener('click',(e)=>{
     putEvent(ev);toast(`${ev.title} 일정 ${EF.id?'고쳤어요':'넣었어요'}`);cSel=parseD(ev.date);cMon=new Date(new Date(cSel).getFullYear(),new Date(cSel).getMonth(),1).getTime();closeSheet();refresh();return;}
   if('evdel' in D){if(!EF.del){EF.del=true;evRender();return;}removeEvent(EF.id);toast('일정을 지웠어요');closeSheet();refresh();return;}
   if(D.albpick!==undefined){const v=albumOf(cSel)[+D.albpick];if(v){setCalRep(cSel,v);cal();toast(`${md(cSel)} 대표 사진을 바꿨어요`,{el:$('[data-phdel]')||$('.dph'),avoid:$('.albs')});}return;}   // 앨범 사진을 가리지 않게 '대표 사진 빼기' 줄에
-  if('phmid' in D){const id=repOf(cSel);if(id){setCalPos(cSel,id,'');cal();}return;}   // 처음대로: 그 사진 위치를 가운데, 확대 100으로
+  if('phmid' in D){const id=repOf(cSel);if(id){setCalPos(cSel,id,'');cal();}return;}   // 원래대로: 그 사진 위치를 가운데, 확대 100으로
   if('phzi' in D){phZoomStep(1);return;}
   if('phzo' in D){phZoomStep(-1);return;}
   if('phdel' in D){setCalRep(cSel,'');cal();toast('대표 사진을 뺐어요',{el:$('.dph'),avoid:$('.albs')});return;}   // 빼기 버튼이 있던 대표 사진 칸에
